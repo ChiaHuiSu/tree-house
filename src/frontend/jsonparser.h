@@ -48,6 +48,13 @@ namespace Treehierarchy
         //bool enable_reorderAccumulation = false;
         bool enable_reorder_feature = false;
         bool enable_reorder_threshold = false;
+        // tree-reorder ordering (path, dominant-feature, random) and its seed.
+        // The defaults can be changed for a whole run (frontend
+        // --reorder-strategy / --reorder-seed).
+        inline static std::string default_reorder_strategy = "path";
+        inline static unsigned default_reorder_seed = 0;
+        std::string reorder_strategy = default_reorder_strategy;
+        unsigned reorder_seed = default_reorder_seed;
         bool enable_inline = false;
         bool enable_swap = false;
         bool enable_flint = false;
@@ -125,7 +132,9 @@ namespace Treehierarchy
             {
                 pm.addPass(tree::createTreeReorder(tree::TreeReorderOptions({.isFLIntEnabled = m_option.enable_flint,
                                                                              .useFeature = m_option.enable_reorder_feature,
-                                                                             .useThreshold = m_option.enable_reorder_threshold})));
+                                                                             .useThreshold = m_option.enable_reorder_threshold,
+                                                                             .strategy = m_option.reorder_strategy,
+                                                                             .seed = m_option.reorder_seed})));
             }
             //pm.enableIRPrinting();
             //llvm::DebugFlag = true;
@@ -165,6 +174,7 @@ namespace Treehierarchy
             if (failed(pm.run(m_module)))
             {
                 llvm::errs() << "Failed to execute pass manager\n";
+                m_loweringFailed = true;
             }//return m_module; // Temp: for testing
             /*std::error_code ec;
             llvm::raw_fd_ostream filestream("/home/ywshao/hello2.mlir", ec);
@@ -191,12 +201,14 @@ namespace Treehierarchy
             if (failed(applyPartialConversion(m_module, target, std::move(patterns))))
             {
                 llvm::errs() << "Decision forest lowering pass failed\n";
+                m_loweringFailed = true;
             }
 
             return m_module;
         }
 
         size_t getForestClassNum() { return m_forest->GetClassNum(); }
+        bool loweringFailed() const { return m_loweringFailed; }
 
     protected:
         BuildOptions m_option;
@@ -206,6 +218,7 @@ namespace Treehierarchy
         MLIRContext m_context;
         OpBuilder m_builder;
         ModuleOp m_module;
+        bool m_loweringFailed = false;
 
         virtual void CreatePredictFunction() = 0;
         virtual void CreateLeafNode(Value result, DecisionTree::Node node) = 0;
